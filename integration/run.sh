@@ -4,7 +4,7 @@
 # parity CASE  — yup-tac must produce byte-identical output to GNU `tac`.
 # assert WANT  — yup-tac must produce WANT exactly (used where yup-tac diverges
 #                from GNU by design; see cmd-tac COMPATIBILITY.md).
-set -eu
+set -o errexit -o nounset
 
 fails=0
 
@@ -30,19 +30,6 @@ parity_files() {
     printf 'ok    parity  tac %s\n' "$*"
   else
     printf 'FAIL  parity  tac %s\n        gnu:  %s\n        ours: %s\n' "$*" "$gnu" "$ours"
-    fails=$((fails + 1))
-  fi
-}
-
-# assert_files WANT ARGS... — yup-tac on file operand(s) must equal WANT exactly.
-assert_files() {
-  want=$1
-  shift
-  got=$(yup-tac "$@" 2>/dev/null || true)
-  if [ "$got" = "$want" ]; then
-    printf 'ok    assert  tac %s\n' "$*"
-  else
-    printf 'FAIL  assert  tac %s\n        want: %s\n        got:  %s\n' "$*" "$want" "$got"
     fails=$((fails + 1))
   fi
 }
@@ -85,18 +72,8 @@ printf 'one\ntwo\nthree\n' >/tmp/a.txt
 printf 'red\ngreen\nblue\n' >/tmp/b.txt
 parity_files /tmp/a.txt
 
-# Documented divergence: with multiple operands GNU tac reverses each file's
-# lines independently and emits them in operand order, while yup-tac concatenates
-# every file into one stream and reverses that stream as a whole. For operands
-# b.txt (red,green,blue) then a.txt (one,two,three) the concatenation reverses to
-# three,two,one,blue,green,red. The two are not byte-identical — see cmd-tac
-# COMPATIBILITY.md. Assert yup-tac's contract.
-assert_files "three
-two
-one
-blue
-green
-red" /tmp/b.txt /tmp/a.txt
+# Each file is reversed on its own, in the order of the operands.
+parity_files /tmp/b.txt /tmp/a.txt
 
 # Documented divergence: -s record separator. GNU tac treats the separator as a
 # trailing record terminator, preserving it on each emitted record (so `a:b:c`
